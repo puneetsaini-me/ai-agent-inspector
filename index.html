@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>AI Agent Run Inspector: Debug Agent Traces in Your Browser</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Free in-browser AI agent debugger. Paste OpenAI, Anthropic, LangGraph or OpenTelemetry traces to see tool calls, retries, loops and wasted tokens. Nothing is uploaded.">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+<meta name="theme-color" content="#151822">
+<link rel="canonical" href="https://puneetsaini-me.github.io/ai-agent-inspector/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="AI Agent Run Inspector">
+<meta property="og:title" content="AI Agent Run Inspector: debug agent traces locally">
+<meta property="og:description" content="See every LLM turn, tool call, retry and loop in a waterfall timeline. Runs entirely in your browser.">
+<meta property="og:url" content="https://puneetsaini-me.github.io/ai-agent-inspector/">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="AI Agent Run Inspector"><meta name="twitter:description" content="Debug AI agent runs without reading terminal logs. 100% local.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"AI Agent Run Inspector","applicationCategory":"DeveloperApplication","operatingSystem":"Any (web browser)","description":"Browser-based debugger that visualizes AI agent runs: LLM turns, tool calls, latency, tokens, retries, loops and errors. Data never leaves the browser.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Puneet Saini"},"featureList":["Execution waterfall timeline","Retry and loop detection","Input, output and error cards","OpenAI, Anthropic, LangChain, LangGraph, OpenTelemetry and JSONL support"]}</script>
+<style>
+:root{color-scheme:dark;--bg:#0f1117;--pn:#171a23;--ink:#eef0f6;--mut:#8f98ad;--ln:#272c3a;--llm:#7f8cff;--tool:#3cc7b6;--err:#ff6b74;--errbg:#3a1c20;--rt:#f0b43c;--rtbg:#372c12;--code:#0f1117;--acc:#ff5a3c;--yel:#ffdd00}
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.mono,pre,textarea{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:24px;margin:0;letter-spacing:-.02em}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.lock{font-size:13px;color:var(--tool);border:1px solid var(--tool);border-radius:99px;padding:2px 12px}
+.panel{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:14px;margin-bottom:14px}
+textarea{width:100%;height:130px;resize:vertical;background:var(--code);color:var(--ink);border:1px solid var(--ln);border-radius:6px;padding:10px;font-size:12.5px}
+textarea.drag{outline:2px dashed var(--tool)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button,select{font:inherit;font-size:14px;background:var(--pn);color:var(--ink);border:1px solid var(--ln);border-radius:6px;padding:6px 12px;cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,tr:focus-visible{outline:2px solid var(--llm);outline-offset:1px}
+.msg{color:var(--err);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-size:22px;letter-spacing:-.02em}.stat span{color:var(--mut);font-size:13px}
+.stat.bad{border-color:var(--err);background:var(--errbg)}.stat.bad b{color:var(--err)}
+.alert{border:1px solid var(--err);background:var(--errbg);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.alert p{margin:2px 0}
+.wf{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:13.5px}
+td,th{padding:5px 8px;text-align:left;border-bottom:1px solid var(--ln);white-space:nowrap}
+th{color:var(--mut);font-weight:500;font-size:12.5px}
+tr.r{cursor:pointer}tr.r:hover{background:var(--code)}
+tr.sel{outline:2px solid var(--llm);outline-offset:-2px}
+tr.w td{background:var(--errbg)}
+td.n{max-width:230px;overflow:hidden;text-overflow:ellipsis}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.tk{position:relative;width:100%;min-width:300px;height:16px;background:var(--code);border-radius:3px}
+.bar{position:absolute;top:2px;height:12px;border-radius:2px;min-width:3px;background:var(--tool)}
+.bar.llm{background:var(--llm)}.bar.err{background:var(--err)}
+.bar.rt{background:repeating-linear-gradient(135deg,var(--err) 0 4px,var(--rt) 4px 8px)}
+.tag{display:inline-block;font-size:11.5px;border-radius:4px;padding:0 6px;margin-left:6px;border:1px solid}
+.tag.e{color:var(--err);border-color:var(--err)}.tag.r{color:var(--rt);border-color:var(--rt)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:var(--tool)}.dot.llm{background:var(--llm)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.card{border:1px solid var(--ln);border-radius:8px;overflow:hidden;background:var(--pn)}
+.card h4{margin:0;padding:6px 12px;font-size:13.5px;border-bottom:1px solid var(--ln)}
+.card.err{border-color:var(--err)}.card.err h4{background:var(--errbg);color:var(--err)}
+pre{margin:0;padding:10px 12px;font-size:12.5px;max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;background:var(--code)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 10px}
+.legend{color:var(--mut);font-size:13px;margin:8px 0 0}
+.tabs button{border-radius:6px 6px 0 0}.tabs button.on{background:var(--ink);color:var(--bg)}
+header{background:#151822;border-bottom:1px solid var(--ln);display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;padding:10px 20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:22px;text-decoration:none;color:#fff}.brand i{font-style:normal;color:var(--acc);margin-left:-4px}
+.sp{flex:1}
+.nb{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:8px;border:1px solid var(--ln);background:#171a23;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+.nb:hover{border-color:var(--mut)}.nb.on{border-color:var(--tool)}
+.nb:focus-visible{outline:2px solid var(--llm);outline-offset:2px}
+.nb.bmc{background:var(--yel);border-color:var(--yel);color:#14110a}.nb.bmc:hover{filter:brightness(.94)}
+#v-contact h2{font-size:34px;margin:8px 0 18px;letter-spacing:-.02em}
+#v-contact h3{font-size:16px;margin:26px 0 8px}
+#v-contact p{margin:0 0 14px;max-width:62ch}#v-contact .sub{color:var(--mut)}
+.chip{margin:2px 0 6px}
+.about h2{font-size:19px;margin:0 0 6px}.about h3{font-size:15px;margin:16px 0 4px}.about p{margin:0 0 8px;max-width:75ch;color:var(--mut)}
+details{border-top:1px solid var(--ln);padding:8px 0}summary{cursor:pointer;font-weight:600}details p{margin:6px 0 0}
+.hide{display:none}
+</style></head><body>
+<header><a class="brand" href="https://puneetsaini-me.github.io/ai-agent-inspector/" aria-label="Agent Run Inspector home">
+<svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true"><rect x="1" y="1" width="40" height="40" rx="9" fill="#10303a" stroke="#1f6f7a"/><rect x="8" y="10" width="26" height="22" rx="4" fill="#0c1f27" stroke="#3cc7b6" stroke-width="1.6"/><path d="M8 16h26" stroke="#3cc7b6" stroke-width="1.4"/><circle cx="12" cy="13" r="1" fill="#3cc7b6"/><circle cx="15.5" cy="13" r="1" fill="#3cc7b6"/><path d="M17 22l-3.5 4 3.5 4M25 22l3.5 4-3.5 4M22 21l-2 10" fill="none" stroke="#ff5a3c" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<span>Agent Run&nbsp;<i>Inspector</i></span></a>
+<span class="sp"></span>
+<a class="nb" href="#contact" id="navc"><span aria-hidden="true">✉️</span> Contact</a>
+<a class="nb bmc" href="https://buymeacoffee.com/puneet.saini" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> Buy me a coffee</a></header>
+<main><div id="v-tool">
+<div class="top"><div><h1>Agent Run Inspector</h1><div class="meta" style="margin:0">See what your agent did, without reading the logs.</div></div>
+<span class="lock" title="This page makes no network requests with your data">Runs locally. Nothing is uploaded.</span></div>
+
+<section class="panel" id="inp">
+<textarea id="ta" spellcheck="false" placeholder="Paste a trace here, or drop a .json / .jsonl file. Supported: OpenAI and Anthropic message arrays, LangChain / LangGraph state dumps, OpenTelemetry GenAI JSON, and JSONL lines of {tool, input, output, error, duration_ms}."></textarea>
+<div class="row"><button class="pri" id="go">Inspect run</button>
+<select id="smp" aria-label="Load a sample"><option value="">Load a sample…</option><option value="openai">OpenAI messages (retry loop)</option><option value="jsonl">Generic JSONL</option><option value="otel">OpenTelemetry GenAI</option></select>
+<button id="fileb">Open file…</button><input type="file" id="file" class="hide" accept=".json,.jsonl,.txt,.log">
+<button id="clr">Clear</button><span class="msg" id="err" role="alert"></span></div>
+</section>
+
+<div id="out" class="hide">
+<div id="alerts"></div><div class="stats" id="stats"></div>
+<section class="panel"><div class="meta" id="fmt"></div><div class="wf"><table><thead><tr><th>#</th><th>Step</th><th style="width:40%">Timeline</th><th class="num">Latency</th><th class="num">Tokens</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="legend"><span class="dot llm"></span>LLM turn <span class="dot" style="margin-left:10px"></span>Tool call <span class="dot" style="margin-left:10px;background:var(--err)"></span>Failed or wasted. Striped bars are retries. Click or press Enter on a row for details.</p></section>
+<section class="panel" id="det" aria-live="polite"></section>
+</div>
+
+<section class="panel"><b>Optional: log timing and stack traces</b>
+<p class="meta">Not required. Message arrays and traces you already have work without it. Use it only if your framework doesn’t record per-tool timing or errors. Wrap each tool with one of these. It appends one JSON line per call to <span class="mono">agent_run.jsonl</span>, which you can paste or drop above.</p>
+<div class="tabs"><button class="on" data-t="py">Python</button><button data-t="js">JavaScript</button></div>
+<pre id="snip"></pre><div class="row"><button id="cp">Copy snippet</button></div></section>
+<noscript><p class="msg">This tool needs JavaScript. It runs entirely in your browser and sends nothing anywhere.</p></noscript>
+<section class="panel about"><h2>Debug AI agent runs without digging through logs</h2>
+<p>Agent Run Inspector turns a raw agent trace into a waterfall timeline of every LLM turn and tool call, with latency, token counts, retries, loops and errors. Everything is parsed in your browser, so prompts, tool arguments and API responses never leave your machine.</p>
+<h3>Supported trace formats</h3>
+<p>OpenAI chat message arrays, Anthropic messages with tool_use and tool_result blocks, LangChain and LangGraph state dumps, OpenTelemetry GenAI spans, and generic JSONL with tool, input, output, error and duration_ms.</p>
+<h3>Questions</h3>
+<details><summary>Is my trace uploaded anywhere?</summary><p>No. The page has no backend and makes no network requests with your data. Parsing and rendering happen locally in JavaScript.</p></details>
+<details><summary>Do I need to add the logger code to my agent?</summary><p>No. If you already have a message array, a LangGraph state or an OpenTelemetry export, paste it as is. The logger is optional and only adds accurate per-tool timing and real stack traces when your framework doesn’t record them.</p></details>
+<details><summary>How are retries and loops detected?</summary><p>A tool call counts as a retry when it repeats the previous call exactly or re-runs the same tool right after a failure. Three or more identical calls in a row are flagged as a loop, and failed or repeated calls are counted as wasted tokens and time.</p></details>
+<details><summary>Why are some token counts marked with a tilde?</summary><p>When a trace has no usage data, tokens are estimated at roughly four characters per token. Real usage numbers are used whenever the trace includes them.</p></details></section></div>
+<section id="v-contact" class="hide"><h2>Contact &amp; Support</h2>
+<p class="sub">Get in touch or support the project</p>
+<p>Questions, bug reports, or a tool you would like to see here? Email me:</p>
+<a class="nb chip" href="mailto:puneets750@gmail.com"><span aria-hidden="true">✉️</span> puneets750@gmail.com</a>
+<h3>Support this project</h3>
+<p class="sub">Every tool is free, with no sign-up. If they saved you some time, you can buy me a coffee.</p>
+<a class="nb bmc" href="https://buymeacoffee.com/puneet.saini" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> Buy me a coffee</a>
+<p style="margin-top:26px"><a href="#" style="color:var(--tool)">Back to the inspector</a></p></section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const j=v=>typeof v==='string'?v:JSON.stringify(v,null,2);
+const est=v=>v==null?0:Math.ceil(j(v).length/4);
+const tj=s=>{try{return JSON.parse(s)}catch(e){return s}};
+const ms=v=>v==null?'-':v<1000?Math.round(v)+' ms':(v/1000).toFixed(v<1e4?2:1)+' s';
+const isErr=o=>typeof o==='string'&&/^\s*(error\b|exception\b|traceback|\{\s*"error")|Traceback \(most recent/i.test(o);
+const txt=c=>typeof c==='string'?c:Array.isArray(c)?c.map(b=>b.text??(b.type==='tool_use'?'':j(b))).filter(Boolean).join('\n'):c==null?'':j(c);
+
+/* ---------- parsers: every one returns an array of normalized events ---------- */
+function msgs(arr){
+  const ev=[],pend={};let ctx=0;
+  const mk=o=>{ev.push(o);return o};
+  const attach=(id,out,isE,dur)=>{const e=pend[id];if(!e)return;e.output=tj(out);if(isE||isErr(out))e.error=typeof out==='string'?out:j(out);if(dur!=null)e.dur=dur};
+  arr.forEach(m0=>{
+    let m=m0.kwargs?{...m0.kwargs,type:m0.kwargs.type||(m0.id||[]).slice(-1)[0]}:m0;
+    const r=String(m.role||m.type||'');
+    const role=/tool|function/i.test(r)?'tool':/ai|assistant/i.test(r)?'assistant':/human|user/i.test(r)?'user':'system';
+    const blocks=Array.isArray(m.content)?m.content:[];
+    if(role==='assistant'){
+      const calls=[...(m.tool_calls||[]).map(c=>({id:c.id,name:c.name||c.function?.name,input:c.args??tj(c.function?.arguments)})),
+        ...blocks.filter(b=>b.type==='tool_use').map(b=>({id:b.id,name:b.name,input:b.input}))];
+      const u=m.usage||m.usage_metadata||m.response_metadata?.token_usage||m.response_metadata?.usage||{};
+      const out=u.completion_tokens??u.output_tokens;
+      const l=mk({kind:'llm',name:m.model||m.response_metadata?.model_name||'LLM turn',input:{context_tokens:u.prompt_tokens??u.input_tokens??ctx,requested_tool_calls:calls.map(c=>({name:c.name,input:c.input}))},
+        output:txt(m.content)||'(tool calls only)',dur:m.duration_ms??m.latency_ms,tokIn:u.prompt_tokens??u.input_tokens??ctx,tokOut:out??est([m.content,calls]),estTok:out==null,kids:[]});
+      calls.forEach(c=>{const t=mk({kind:'tool',name:c.name||'tool',input:c.input,parent:l});l.kids.push(t);pend[c.id]=t});
+      ctx+=est([m.content,calls]);
+    }else if(role==='tool'){attach(m.tool_call_id||m.id,m.content,m.status==='error'||m.is_error,m.duration_ms);ctx+=est(m.content)}
+    else{blocks.filter(b=>b.type==='tool_result').forEach(b=>attach(b.tool_use_id,b.content,b.is_error,m.duration_ms));ctx+=est(m.content)}
+  });return ev;
+}
+function generic(rows){return rows.map(r=>{let s=r.ts??r.timestamp;if(typeof s==='string')s=Date.parse(s);else if(s<1e11)s*=1000;
+  const llm=r.type==='llm'||r.kind==='llm';
+  return {kind:llm?'llm':'tool',name:r.tool??r.name??'tool',input:r.input??r.args,output:r.output,error:r.error?j(r.error):null,dur:r.duration_ms,start:s,
+    tokIn:r.tokens_in??r.input_tokens,tokOut:r.tokens_out??r.output_tokens,estTok:r.tokens_out==null&&r.output_tokens==null}})}
+function otel(spans){
+  const av=v=>v==null?v:v.stringValue??(v.intValue!=null?Number(v.intValue):v.doubleValue??v.boolValue??j(v));
+  return spans.map(s=>{const a=Array.isArray(s.attributes)?Object.fromEntries(s.attributes.map(x=>[x.key,av(x.value)])):(s.attributes||{});
+    const st=Number(s.startTimeUnixNano)/1e6,en=Number(s.endTimeUnixNano)/1e6,tool=a['gen_ai.operation.name']==='execute_tool'||a['gen_ai.tool.name'];
+    const ex=(s.events||[]).find(e=>e.name==='exception');const exa=ex?Object.fromEntries((ex.attributes||[]).map(x=>[x.key,av(x.value)])):{};
+    const bad=s.status&&(s.status.code===2||s.status.code==='STATUS_CODE_ERROR'||s.status.code==='ERROR');
+    const e={kind:tool?'tool':'llm',name:a['gen_ai.tool.name']||a['gen_ai.request.model']||s.name,start:st,dur:en-st,
+      input:tj(a['gen_ai.tool.call.arguments']??a['gen_ai.input.messages']??a['gen_ai.prompt']??a),output:tj(a['gen_ai.tool.call.result']??a['gen_ai.output.messages']??a['gen_ai.completion']),
+      tokIn:a['gen_ai.usage.input_tokens'],tokOut:a['gen_ai.usage.output_tokens']};
+    if(bad||exa['exception.message'])e.error=[a['error.type'],s.status?.message,exa['exception.message'],exa['exception.stacktrace']].filter(Boolean).join('\n')||'Span ended with error status';
+    return e}).sort((x,y)=>x.start-y.start)}
+function findMsgs(o,d=0){if(!o||typeof o!=='object'||d>3)return null;if(Array.isArray(o.messages))return o.messages;for(const k in o){const r=findMsgs(o[k],d+1);if(r)return r}return null}
+function parse(t){
+  t=t.trim();if(!t)throw Error('Paste a trace first.');
+  let d;try{d=JSON.parse(t)}catch(e){try{d=t.split(/\r?\n/).filter(l=>l.trim()).map(l=>JSON.parse(l))}catch(e2){throw Error('That is not valid JSON or JSONL.')}}
+  if(d.resourceSpans)return['OpenTelemetry GenAI',otel(d.resourceSpans.flatMap(r=>(r.scopeSpans||r.instrumentationLibrarySpans||[]).flatMap(s=>s.spans)))];
+  if(d.spans)return['OpenTelemetry GenAI',otel(d.spans)];
+  if(Array.isArray(d)){const f=d[0]||{};
+    if(f.spanId||f.startTimeUnixNano)return['OpenTelemetry GenAI',otel(d)];
+    if(d.some(x=>x&&('tool' in x||'duration_ms' in x)&&!('role' in x)&&!x.tool_calls))return['Generic JSONL',generic(d)];
+    const an=d.some(m=>Array.isArray(m.content)&&m.content.some(b=>b.type==='tool_use'||b.type==='tool_result'));
+    const lc=d.some(m=>m.kwargs||/^(ai|human|tool)$/.test(m.type));
+    return[an?'Anthropic messages':lc?'LangChain messages':'OpenAI messages',msgs(d)]}
+  if(d.tool||d.name)return['Generic JSONL',generic([d])];
+  const m=findMsgs(d);if(m)return['LangChain / LangGraph state',msgs(m)];
+  throw Error('Format not recognized. Try an array of messages, a state dump with "messages", OTel JSON, or JSONL.')}
+
+/* ---------- analysis ---------- */
+function analyze(ev){
+  const timed=ev.some(e=>e.dur!=null);let t=0;
+  ev.forEach((e,i)=>{e.i=i;if(e.start==null)e.start=t;if(e.dur==null)e.dur=timed?0:1;t=Math.max(t,e.start+e.dur);
+    if(e.kind==='tool'){e.tok=est(e.input)+est(e.error||e.output)}else{e.tok=(e.tokIn||0)+(e.tokOut||0)}});
+  const tools=ev.filter(e=>e.kind==='tool'),key=e=>e.name+'|'+JSON.stringify(e.input);
+  tools.forEach((e,i)=>{const p=tools[i-1];e.failed=!!e.error;e.dup=!!p&&key(p)===key(e);e.after=!!p&&p.failed&&p.name===e.name;
+    e.attempt=p&&(e.dup||e.after)?p.attempt+1:1;e.retry=e.attempt>1;e.waste=e.failed||e.dup});
+  for(let i=0;i<tools.length;){let k=i;while(k+1<tools.length&&key(tools[k+1])===key(tools[i]))k++;if(k-i>=2)for(let x=i;x<=k;x++)tools[x].loop=true;i=k+1}
+  let wTok=0,wMs=0;const loops=[];
+  tools.forEach(e=>{if(e.waste){wTok+=e.tok;wMs+=e.dur}});
+  ev.filter(e=>e.kind==='llm'&&e.kids&&e.kids.length&&e.kids.every(k=>k.waste)).forEach(l=>{l.waste=true;wTok+=l.tokOut||0;wMs+=l.dur});
+  const seen={};tools.filter(e=>e.loop).forEach(e=>{const k=key(e);seen[k]=seen[k]||{n:0,f:0,name:e.name};seen[k].n++;seen[k].f+=e.failed?1:0});
+  for(const k in seen)loops.push(seen[k]);
+  const t0=Math.min(...ev.map(e=>e.start)),T=Math.max(...ev.map(e=>e.start+e.dur))-t0||1;
+  const llm=ev.filter(e=>e.kind==='llm');
+  return {ev,timed,t0,T,wTok,wMs,loops,tools,llm,tokens:llm.length?llm.reduce((a,e)=>a+e.tok,0):tools.reduce((a,e)=>a+e.tok,0),
+    estimated:llm.some(e=>e.estTok)||!llm.length,fails:tools.filter(e=>e.failed).length,retries:tools.filter(e=>e.retry).length}}
+
+/* ---------- render ---------- */
+let R=null;
+function render(fmt,ev){
+  R=analyze(ev);const a=R;
+  $('#out').classList.remove('hide');$('#fmt').textContent='Detected format: '+fmt+' · '+ev.length+' steps'+(a.timed?'':' · No timing in this source, so bars show order only');
+  const st=(v,l,bad)=>`<div class="stat${bad?' bad':''}"><b>${v}</b><span>${l}</span></div>`;
+  $('#stats').innerHTML=st(a.timed?ms(a.T):'-','Total time')+st(a.llm.length,'LLM turns')+st(a.tools.length,'Tool calls')+st((a.estimated?'~':'')+a.tokens.toLocaleString(),'Tokens')+
+    st(a.fails,'Failed calls',a.fails)+st(a.retries,'Retries',a.retries)+st((a.estimated?'~':'')+a.wTok.toLocaleString(),'Wasted tokens'+(a.timed&&a.wMs?' · '+ms(a.wMs):''),a.wTok);
+  $('#alerts').innerHTML=a.loops.length||a.fails?`<div class="alert">${a.loops.map(l=>`<p><b>Loop:</b> ${esc(l.name)} ran ${l.n} times in a row with identical arguments (${l.f} failed).</p>`).join('')}${a.fails?`<p><b>${a.fails} failed tool call${a.fails>1?'s':''}</b> and ${a.retries} retr${a.retries===1?'y':'ies'} wasted about ${a.estimated?'~':''}${a.wTok.toLocaleString()} tokens${a.timed&&a.wMs?' and '+ms(a.wMs):''}.</p>`:''}</div>`:'';
+  $('#rows').innerHTML=ev.map(e=>{
+    const bad=e.failed||e.waste,tag=(e.failed?'<span class="tag e">failed</span>':'')+(e.retry?`<span class="tag r">retry ${e.attempt}</span>`:'')+(e.loop?'<span class="tag r">loop</span>':'');
+    const cls=e.retry&&bad?'rt':e.failed?'err':e.kind;
+    return `<tr class="r${bad?' w':''}" data-i="${e.i}" tabindex="0"><td class="num">${e.i+1}</td><td class="n"><span class="dot ${e.kind==='llm'?'llm':''}"></span>${esc(e.name)}${tag}</td>
+    <td><div class="tk"><div class="bar ${cls}" style="left:${(e.start-a.t0)/a.T*100}%;width:${Math.max(e.dur/a.T*100,.6)}%"></div></div></td>
+    <td class="num">${a.timed?ms(e.dur):'-'}</td><td class="num">${e.estTok||e.kind==='tool'?'~':''}${e.tok.toLocaleString()}</td></tr>`}).join('');
+  pick(a.ev.find(e=>e.failed)?.i??0);
+}
+function pick(i){
+  const e=R.ev[i];document.querySelectorAll('#rows tr').forEach(r=>r.classList.toggle('sel',+r.dataset.i===i));
+  const card=(t,c,k)=>`<section class="card ${k||''}"><h4>${t}</h4><pre>${esc(c==null||c===''?'(empty)':j(c))}</pre></section>`;
+  const m=[e.kind==='llm'?'LLM turn':'Tool call',R.timed?ms(e.dur):null,(e.estTok||e.kind==='tool'?'~':'')+e.tok.toLocaleString()+' tokens',e.retry?'attempt '+e.attempt:null,e.loop?'part of a loop':null].filter(Boolean).join(' · ');
+  $('#det').innerHTML=`<b>#${i+1} ${esc(e.name)}</b><p class="meta">${esc(m)}</p><div class="cards">${card('Input',e.input)}${e.output!==undefined&&!(e.error&&e.output==null)?card('Output',e.output):''}${e.error?card('Error and stack trace',e.error,'err'):''}</div>`;
+}
+$('#rows').addEventListener('click',ev=>{const r=ev.target.closest('tr');if(r)pick(+r.dataset.i)});
+$('#rows').addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){const r=ev.target.closest('tr');if(r){ev.preventDefault();pick(+r.dataset.i)}}});
+function run(){const er=$('#err');er.textContent='';try{const[f,ev]=parse($('#ta').value);if(!ev.length)throw Error('No steps found in that trace.');render(f,ev)}catch(x){er.textContent=x.message}}
+$('#go').onclick=run;
+$('#clr').onclick=()=>{$('#ta').value='';$('#out').classList.add('hide');$('#err').textContent=''};
+const load=f=>f&&f.text().then(t=>{$('#ta').value=t;run()});
+$('#fileb').onclick=()=>$('#file').click();$('#file').onchange=e=>load(e.target.files[0]);
+const ta=$('#ta');ta.addEventListener('dragover',e=>{e.preventDefault();ta.classList.add('drag')});ta.addEventListener('dragleave',()=>ta.classList.remove('drag'));
+ta.addEventListener('drop',e=>{e.preventDefault();ta.classList.remove('drag');load(e.dataTransfer.files[0])});
+
+/* ---------- samples ---------- */
+const SM={
+openai(){const tc=(id,a)=>({id,type:'function',function:{name:'search_flights',arguments:JSON.stringify(a)}}),q={from:'DEL',to:'BLR',date:'2026-12-20'},u=(p,c)=>({prompt_tokens:p,completion_tokens:c});
+ const trace='Error: 429 Too Many Requests\n    at fetchFares (flights.js:88:11)\n    at search (flights.js:41:5)';
+ return[{role:'user',content:'Find the cheapest DEL to BLR flight on 20 Dec and book it.'},
+ {role:'assistant',content:null,tool_calls:[tc('a',q)],usage:u(310,42),duration_ms:1400},{role:'tool',tool_call_id:'a',content:trace,duration_ms:620},
+ {role:'assistant',content:null,tool_calls:[tc('b',q)],usage:u(520,42),duration_ms:1250},{role:'tool',tool_call_id:'b',content:trace,duration_ms:640},
+ {role:'assistant',content:null,tool_calls:[tc('c',q)],usage:u(730,42),duration_ms:1300},{role:'tool',tool_call_id:'c',content:'Error: 429 Too Many Requests',duration_ms:600},
+ {role:'assistant',content:null,tool_calls:[tc('d',{...q,sort:'price'})],usage:u(900,48),duration_ms:1500},{role:'tool',tool_call_id:'d',content:JSON.stringify({flights:[{id:'6E-204',price:4890},{id:'AI-505',price:5320}]}),duration_ms:2100},
+ {role:'assistant',content:null,tool_calls:[{id:'e',type:'function',function:{name:'book_flight',arguments:'{"flight_id":"6E-204"}'}}],usage:u(1210,30),duration_ms:1100},{role:'tool',tool_call_id:'e',content:'{"status":"confirmed","pnr":"X7K2LQ"}',duration_ms:1800},
+ {role:'assistant',content:'Booked 6E-204 for ₹4,890. PNR: X7K2LQ.',usage:u(1330,24),duration_ms:900}]},
+jsonl(){return[{tool:'read_file',input:{path:'a.py'},output:'def f(): ...',duration_ms:12},{tool:'run_tests',input:{k:'unit'},error:'Traceback (most recent call last):\n  File "t.py", line 9\nAssertionError',duration_ms:3400},
+ {tool:'run_tests',input:{k:'unit'},error:'Traceback (most recent call last):\n  File "t.py", line 9\nAssertionError',duration_ms:3300},{tool:'edit_file',input:{path:'a.py',patch:'-x +y'},output:'ok',duration_ms:40},{tool:'run_tests',input:{k:'unit'},output:'12 passed',duration_ms:3500}].map(x=>JSON.stringify(x)).join('\n')},
+otel(){const sp=(n,s,d,a,st)=>({name:n,startTimeUnixNano:String(s*1e6),endTimeUnixNano:String((s+d)*1e6),attributes:Object.entries(a).map(([key,v])=>({key,value:typeof v==='number'?{intValue:v}:{stringValue:v}})),status:st||{}});
+ return{resourceSpans:[{scopeSpans:[{spans:[sp('chat gpt-4o',0,1800,{'gen_ai.operation.name':'chat','gen_ai.request.model':'gpt-4o','gen_ai.usage.input_tokens':420,'gen_ai.usage.output_tokens':60}),
+ sp('execute_tool get_weather',1800,900,{'gen_ai.operation.name':'execute_tool','gen_ai.tool.name':'get_weather','gen_ai.tool.call.arguments':'{"city":"Agra"}'},{code:2,message:'Upstream timeout'}),
+ sp('execute_tool get_weather',2700,700,{'gen_ai.operation.name':'execute_tool','gen_ai.tool.name':'get_weather','gen_ai.tool.call.arguments':'{"city":"Agra"}','gen_ai.tool.call.result':'{"temp_c":19}'}),
+ sp('chat gpt-4o',3400,1200,{'gen_ai.operation.name':'chat','gen_ai.request.model':'gpt-4o','gen_ai.usage.input_tokens':560,'gen_ai.usage.output_tokens':40})]}]}]}}};
+$('#smp').onchange=e=>{const k=e.target.value;if(!k)return;const v=SM[k]();$('#ta').value=typeof v==='string'?v:JSON.stringify(v,null,1);e.target.value='';run()};
+
+/* ---------- logger snippets ---------- */
+const SN={py:`import json, time, functools, traceback
+
+def traced(fn, path="agent_run.jsonl"):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        t = time.time()
+        rec = {"tool": fn.__name__, "input": {"args": args, "kwargs": kwargs}, "ts": int(t * 1000)}
+        try:
+            rec["output"] = fn(*args, **kwargs)
+            return rec["output"]
+        except Exception:
+            rec["error"] = traceback.format_exc()
+            raise
+        finally:
+            rec["duration_ms"] = int((time.time() - t) * 1000)
+            with open(path, "a") as f:
+                f.write(json.dumps(rec, default=str) + "\\n")
+    return wrapper
+
+# search = traced(search)   # wrap each tool your agent can call`,
+js:`import fs from "node:fs";
+
+export const traced = (name, fn, path = "agent_run.jsonl") => async (...input) => {
+  const t = Date.now(), rec = { tool: name, input, ts: t };
+  try { return (rec.output = await fn(...input)); }
+  catch (e) { rec.error = e.stack || String(e); throw e; }
+  finally {
+    rec.duration_ms = Date.now() - t;
+    fs.appendFileSync(path, JSON.stringify(rec) + "\\n");
+  }
+};
+
+// const search = traced("search", searchImpl);   // wrap each tool`};
+let tab='py';const showSn=()=>{$('#snip').textContent=SN[tab];document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab))};
+document.querySelector('.tabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;showSn()}};
+$('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(SN[tab]);$('#cp').textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('#snip'));getSelection().removeAllRanges();getSelection().addRange(r);$('#cp').textContent='Selected. Press Ctrl+C'}setTimeout(()=>$('#cp').textContent='Copy snippet',1800)};
+showSn();
+function route(){const c=location.hash==='#contact';$('#v-tool').classList.toggle('hide',c);$('#v-contact').classList.toggle('hide',!c);$('#navc').classList.toggle('on',c);document.title=c?'Contact & Support | Agent Run Inspector':'AI Agent Run Inspector: Debug Agent Traces in Your Browser'}
+addEventListener('hashchange',route);route();
+</script></body></html>
