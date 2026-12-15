@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>AI Agent Run Inspector: Debug Agent Traces in Your Browser</title>
+<html lang="en"><head><meta charset="utf-8"><title>Agent Run Inspector: Local LLM Trace Viewer &amp; Agent Debugger</title>
+<meta name="claude:search" content="A local-only debugger for AI agent runs. Paste an OpenAI, Anthropic, LangChain/LangGraph, OpenTelemetry GenAI or JSONL trace to see a waterfall timeline of LLM turns and tool calls, with retry and loop detection, token counts and input/output/error cards. Nothing leaves the browser. Similar to a trace viewer or agent observability tool.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Free in-browser AI agent debugger. Paste OpenAI, Anthropic, LangGraph or OpenTelemetry traces to see tool calls, retries, loops and wasted tokens. Nothing is uploaded.">
+<meta name="description" content="Free local LLM trace viewer and AI agent debugger. Visualize tool calls, retries, loops, latency and tokens from OpenAI, Anthropic, LangGraph or OTel GenAI traces. No upload.">
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
 <meta name="theme-color" content="#151822">
 <link rel="canonical" href="https://puneetsaini-me.github.io/ai-agent-inspector/">
@@ -10,7 +11,7 @@
 <meta property="og:description" content="See every LLM turn, tool call, retry and loop in a waterfall timeline. Runs entirely in your browser.">
 <meta property="og:url" content="https://puneetsaini-me.github.io/ai-agent-inspector/">
 <meta name="twitter:card" content="summary"><meta name="twitter:title" content="AI Agent Run Inspector"><meta name="twitter:description" content="Debug AI agent runs without reading terminal logs. 100% local.">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"AI Agent Run Inspector","applicationCategory":"DeveloperApplication","operatingSystem":"Any (web browser)","description":"Browser-based debugger that visualizes AI agent runs: LLM turns, tool calls, latency, tokens, retries, loops and errors. Data never leaves the browser.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Puneet Saini"},"featureList":["Execution waterfall timeline","Retry and loop detection","Input, output and error cards","OpenAI, Anthropic, LangChain, LangGraph, OpenTelemetry and JSONL support"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"AI Agent Run Inspector","applicationCategory":"DeveloperApplication","operatingSystem":"Any (web browser)","description":"Browser-based debugger that visualizes AI agent runs: LLM turns, tool calls, latency, tokens, retries, loops and errors. Data never leaves the browser.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Puneet Saini"},"keywords":"LLM trace viewer, AI agent debugger, tool call inspector, function calling debugger, OTel GenAI visualizer, client-side trace viewer, agent execution flow visualizer","featureList":["Execution waterfall timeline","Retry and loop detection","Input, output and error cards","OpenAI, Anthropic, LangChain, LangGraph, OpenTelemetry and JSONL support"]}</script>
 <style>
 :root{color-scheme:dark;--bg:#0f1117;--pn:#171a23;--ink:#eef0f6;--mut:#8f98ad;--ln:#272c3a;--llm:#7f8cff;--tool:#3cc7b6;--err:#ff6b74;--errbg:#3a1c20;--rt:#f0b43c;--rtbg:#372c12;--code:#0f1117;--acc:#ff5a3c;--yel:#ffdd00}
 *{box-sizing:border-box}
@@ -82,7 +83,7 @@ details{border-top:1px solid var(--ln);padding:8px 0}summary{cursor:pointer;font
 <a class="nb" href="#contact" id="navc"><span aria-hidden="true">✉️</span> Contact</a>
 <a class="nb bmc" href="https://buymeacoffee.com/puneet.saini" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> Buy me a coffee</a></header>
 <main><div id="v-tool">
-<div class="top"><div><h1>Agent Run Inspector</h1><div class="meta" style="margin:0">See what your agent did, without reading the logs.</div></div>
+<div class="top"><div><h1>Agent Run Inspector</h1><div class="meta" style="margin:0">Local LLM trace viewer and agent debugger: inspect tool calls, retries, latency and tokens.</div></div>
 <span class="lock" title="This page makes no network requests with your data">Runs locally. Nothing is uploaded.</span></div>
 
 <section class="panel" id="inp">
@@ -106,14 +107,22 @@ details{border-top:1px solid var(--ln);padding:8px 0}summary{cursor:pointer;font
 <pre id="snip"></pre><div class="row"><button id="cp">Copy snippet</button></div></section>
 <noscript><p class="msg">This tool needs JavaScript. It runs entirely in your browser and sends nothing anywhere.</p></noscript>
 <section class="panel about"><h2>Debug AI agent runs without digging through logs</h2>
-<p>Agent Run Inspector turns a raw agent trace into a waterfall timeline of every LLM turn and tool call, with latency, token counts, retries, loops and errors. Everything is parsed in your browser, so prompts, tool arguments and API responses never leave your machine.</p>
+<p>Agent Run Inspector is a local LLM trace viewer and AI agent debugger. It turns a raw trace into an agent execution flow visualizer: a waterfall of every LLM turn and tool call, with latency, token counts, retries, loops and errors, so it works as a tool call inspector and function calling debugger. It is a client-side, zero-config tool with no SDK and no sign-up. Prompts, tool arguments and API responses are parsed in your browser and never uploaded.</p>
 <h3>Supported trace formats</h3>
 <p>OpenAI chat message arrays, Anthropic messages with tool_use and tool_result blocks, LangChain and LangGraph state dumps, OpenTelemetry GenAI spans, and generic JSONL with tool, input, output, error and duration_ms.</p>
+<h3>Problems it helps you solve</h3>
+<p><b>Visualize LLM tool calls and retries:</b> every call is a bar on the timeline, retries are striped and loops are flagged.</p>
+<p><b>Debug multi-step agent loops locally:</b> repeated identical calls and failures are counted as wasted tokens and time, so you don’t have to grep through logs.</p>
+<p><b>View raw JSON traces from AI agents:</b> arguments, results and stack traces are pretty-printed side by side.</p>
+<p><b>Inspect LLM latency and token usage per step:</b> each LLM turn and tool call shows its own duration and token count.</p>
 <h3>Questions</h3>
 <details><summary>Is my trace uploaded anywhere?</summary><p>No. The page has no backend and makes no network requests with your data. Parsing and rendering happen locally in JavaScript.</p></details>
 <details><summary>Do I need to add the logger code to my agent?</summary><p>No. If you already have a message array, a LangGraph state or an OpenTelemetry export, paste it as is. The logger is optional and only adds accurate per-tool timing and real stack traces when your framework doesn’t record them.</p></details>
 <details><summary>How are retries and loops detected?</summary><p>A tool call counts as a retry when it repeats the previous call exactly or re-runs the same tool right after a failure. Three or more identical calls in a row are flagged as a loop, and failed or repeated calls are counted as wasted tokens and time.</p></details>
-<details><summary>Why are some token counts marked with a tilde?</summary><p>When a trace has no usage data, tokens are estimated at roughly four characters per token. Real usage numbers are used whenever the trace includes them.</p></details></section></div>
+<details><summary>Why are some token counts marked with a tilde?</summary><p>When a trace has no usage data, tokens are estimated at roughly four characters per token. Real usage numbers are used whenever the trace includes them.</p></details>
+<details><summary>Can I inspect agent logs without an SDK or sign-up?</summary><p>Yes. There is nothing to install or configure. Paste a message array, a LangGraph state, an OpenTelemetry GenAI export or JSONL lines and the timeline appears.</p></details>
+<details><summary>Does it work offline?</summary><p>Yes. The page is a single file with no external scripts or fonts, so once it has loaded it needs no network. Saving the page lets you use it without a connection.</p></details>
+<details><summary>Can I use it as an OTel GenAI span viewer?</summary><p>Yes. It reads OpenTelemetry GenAI spans, treating execute_tool spans as tool calls and chat spans as LLM turns, with their durations, token usage and error status.</p></details></section></div>
 <section id="v-contact" class="hide"><h2>Contact &amp; Support</h2>
 <p class="sub">Get in touch or support the project</p>
 <p>Questions, bug reports, or a tool you would like to see here? Email me:</p>
@@ -297,6 +306,6 @@ let tab='py';const showSn=()=>{$('#snip').textContent=SN[tab];document.querySele
 document.querySelector('.tabs').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;showSn()}};
 $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(SN[tab]);$('#cp').textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('#snip'));getSelection().removeAllRanges();getSelection().addRange(r);$('#cp').textContent='Selected. Press Ctrl+C'}setTimeout(()=>$('#cp').textContent='Copy snippet',1800)};
 showSn();
-function route(){const c=location.hash==='#contact';$('#v-tool').classList.toggle('hide',c);$('#v-contact').classList.toggle('hide',!c);$('#navc').classList.toggle('on',c);document.title=c?'Contact & Support | Agent Run Inspector':'AI Agent Run Inspector: Debug Agent Traces in Your Browser'}
+function route(){const c=location.hash==='#contact';$('#v-tool').classList.toggle('hide',c);$('#v-contact').classList.toggle('hide',!c);$('#navc').classList.toggle('on',c);document.title=c?'Contact & Support | Agent Run Inspector':'Agent Run Inspector: Local LLM Trace Viewer & Agent Debugger'}
 addEventListener('hashchange',route);route();
 </script></body></html>
